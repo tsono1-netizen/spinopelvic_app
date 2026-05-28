@@ -1,6 +1,6 @@
 # Spinopelvic Analyzer
 
-Windows application for spinopelvic parameter measurement.
+Windows application for spinopelvic parameter measurement. Research use only.
 
 ## Features
 - Measure PI, PT, SS, LL
