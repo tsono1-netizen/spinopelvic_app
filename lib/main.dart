@@ -7,23 +7,44 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img;
 
+import 'l10n/app_localizations.dart';
+
 void main() {
   runApp(const SpinopelvicApp());
 }
 
-class SpinopelvicApp extends StatelessWidget {
+class SpinopelvicApp extends StatefulWidget {
   const SpinopelvicApp({super.key});
+
+  @override
+  State<SpinopelvicApp> createState() => _SpinopelvicAppState();
+}
+
+class _SpinopelvicAppState extends State<SpinopelvicApp> {
+  /// Selected UI locale. `null` means "follow the device locale".
+  /// The choice is session-only and is not persisted.
+  Locale? _locale;
+
+  void _setLocale(Locale? locale) {
+    setState(() => _locale = locale);
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Spinopelvic Analyzer',
+      onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       debugShowCheckedModeBanner: false,
+      locale: _locale,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
         useMaterial3: true,
       ),
-      home: const SpinopelvicHomePage(),
+      home: SpinopelvicHomePage(
+        locale: _locale,
+        onLocaleChanged: _setLocale,
+      ),
     );
   }
 }
@@ -73,7 +94,17 @@ class MeasurementResult {
 }
 
 class SpinopelvicHomePage extends StatefulWidget {
-  const SpinopelvicHomePage({super.key});
+  const SpinopelvicHomePage({
+    super.key,
+    this.locale,
+    required this.onLocaleChanged,
+  });
+
+  /// Currently selected locale (`null` = follow the device locale).
+  final Locale? locale;
+
+  /// Called when the user picks a language from the app bar menu.
+  final ValueChanged<Locale?> onLocaleChanged;
 
   @override
   State<SpinopelvicHomePage> createState() =>
@@ -114,15 +145,23 @@ class _SpinopelvicHomePageState
   String? _radiusAnchor;
 
   bool _busy = false;
-  String _statusText = 'Please select an image';
 
-  static const List<String> _spinePointLabels = [
-    'S1 anterior', 'S1 posterior',
-    'L1 anterior', 'L1 posterior',
-  ];
-  static const List<String> _c7PointLabels = [
-    'C7 anterior', 'C7 posterior',
-  ];
+  /// Latest status message. `null` renders the localized default
+  /// ("please select an image").
+  String? _statusText;
+
+  AppLocalizations get _l10n => AppLocalizations.of(context);
+
+  List<String> get _spinePointLabels => [
+        _l10n.pointS1Anterior,
+        _l10n.pointS1Posterior,
+        _l10n.pointL1Anterior,
+        _l10n.pointL1Posterior,
+      ];
+  List<String> get _c7PointLabels => [
+        _l10n.pointC7Anterior,
+        _l10n.pointC7Posterior,
+      ];
 
   @override
   void dispose() {
@@ -143,7 +182,7 @@ class _SpinopelvicHomePageState
       _uiImage = uiImage;
       _phase = Phase.rotate;
       _resetAllPoints();
-      _statusText = 'Image flipped horizontally. Please reselect the femoral head centers.';
+      _statusText = _l10n.statusFlipped;
     });
   }
 
@@ -156,7 +195,7 @@ class _SpinopelvicHomePageState
       _scalePoint2 = null;
       _scaleRealMm = null;
       _scalePxPerMm = null;
-      _statusText = 'Scale calibration: click the start point of the reference line.';
+      _statusText = _l10n.statusScaleClickStart;
     });
   }
 
@@ -166,7 +205,7 @@ class _SpinopelvicHomePageState
       _scaleStep = 0;
       _scalePoint1 = null;
       _scalePoint2 = null;
-      _statusText = 'Scale calibration was canceled.';
+      _statusText = _l10n.statusScaleCanceled;
     });
   }
 
@@ -175,7 +214,7 @@ class _SpinopelvicHomePageState
       setState(() {
         _scalePoint1 = p;
         _scaleStep = 2;
-        _statusText = 'Scale calibration: click the end point of the reference line.';
+        _statusText = _l10n.statusScaleClickEnd;
       });
     } else if (_scaleStep == 2) {
       setState(() {
@@ -193,13 +232,14 @@ class _SpinopelvicHomePageState
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        title: const Text('Enter Reference Line Length'),
+        title: Text(_l10n.dlgScaleLengthTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (_scalePoint1 != null && _scalePoint2 != null)
               Text(
-                'Line length: ${_distance(_scalePoint1!, _scalePoint2!).toStringAsFixed(1)} px',
+                _l10n.dlgScaleLineLength(
+                    _distance(_scalePoint1!, _scalePoint2!).toStringAsFixed(1)),
                 style: const TextStyle(
                     fontSize: 13, color: Colors.grey),
               ),
@@ -209,10 +249,10 @@ class _SpinopelvicHomePageState
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
               autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Actual Length (mm)',
-                hintText: 'e.g., 100',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: _l10n.dlgActualLength,
+                hintText: _l10n.dlgActualLengthHint,
+                border: const OutlineInputBorder(),
                 suffixText: 'mm',
               ),
             ),
@@ -221,7 +261,7 @@ class _SpinopelvicHomePageState
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, null),
-            child: const Text('Cancel'),
+            child: Text(_l10n.btnCancel),
           ),
           ElevatedButton(
             onPressed: () {
@@ -230,7 +270,7 @@ class _SpinopelvicHomePageState
                 Navigator.pop(ctx, val);
               }
             },
-            child: const Text('Set'),
+            child: Text(_l10n.btnSet),
           ),
         ],
       ),
@@ -247,7 +287,7 @@ class _SpinopelvicHomePageState
         _scalePxPerMm = pxDist / result;
         _scaleStep = 3;
         _statusText =
-            'Scale calibration completed: 1mm = ${_scalePxPerMm!.toStringAsFixed(2)} px';
+            _l10n.statusScaleDone(_scalePxPerMm!.toStringAsFixed(2));
         _measurement = _computeMeasurements();
       });
     } else {
@@ -255,7 +295,7 @@ class _SpinopelvicHomePageState
         _scalePoint1 = null;
         _scalePoint2 = null;
         _scaleStep = 0;
-        _statusText = 'Scale calibration was canceled.';
+        _statusText = _l10n.statusScaleCanceled;
       });
     }
   }
@@ -268,7 +308,7 @@ class _SpinopelvicHomePageState
       _scalePxPerMm = null;
       _scaleStep = 0;
       _measurement = _computeMeasurements();
-      _statusText = 'Scale calibration was reset.';
+      _statusText = _l10n.statusScaleReset;
     });
   }
 
@@ -298,7 +338,7 @@ class _SpinopelvicHomePageState
       _phase = Phase.rotate;
       _resetAllPoints();
       _busy = false;
-      _statusText = 'Adjust the rotation, then proceed to "Select Femoral Head Centers".';
+      _statusText = _l10n.statusRotateThenFemoral;
     });
   }
 
@@ -351,7 +391,7 @@ class _SpinopelvicHomePageState
       _uiImage = uiImage;
       _phase = Phase.rotate;
       _resetAllPoints();
-      _statusText = 'Rotation adjusted. Please reselect the femoral head centers.';
+      _statusText = _l10n.statusRotationAdjusted;
     });
   }
 
@@ -368,7 +408,7 @@ class _SpinopelvicHomePageState
       _l1Posterior = null;
       _c7Anterior = null;
       _c7Posterior = null;
-      _statusText = 'Click the left femoral head center.';
+      _statusText = _l10n.statusClickLeftFemoral;
     });
   }
 
@@ -377,7 +417,7 @@ class _SpinopelvicHomePageState
         _rightFemoralCenter == null) return;
     setState(() {
       _phase = Phase.spinePoints;
-      _statusText = 'Click S1 anterior.';
+      _statusText = _l10n.statusClickS1Anterior;
     });
   }
 
@@ -387,14 +427,14 @@ class _SpinopelvicHomePageState
       _phase = Phase.c7Points;
       _c7Anterior = null;
       _c7Posterior = null;
-      _statusText = 'Click C7 anterior.';
+      _statusText = _l10n.statusClickC7Anterior;
     });
   }
 
   void _skipC7() {
     setState(() {
       _phase = Phase.done;
-      _statusText = 'Measurement completed';
+      _statusText = _l10n.statusMeasurementCompleted;
     });
   }
 
@@ -416,13 +456,13 @@ class _SpinopelvicHomePageState
 
   String get _nextSpinePointLabel {
     final idx = _selectedSpinePointCount;
-    if (idx >= _spinePointLabels.length) return 'done';
+    if (idx >= _spinePointLabels.length) return _l10n.statusMeasurementCompleted;
     return _spinePointLabels[idx];
   }
 
   String get _nextC7PointLabel {
     final idx = _selectedC7PointCount;
-    if (idx >= _c7PointLabels.length) return 'done';
+    if (idx >= _c7PointLabels.length) return _l10n.statusMeasurementCompleted;
     return _c7PointLabels[idx];
   }
 
@@ -445,8 +485,8 @@ class _SpinopelvicHomePageState
     final refined = await _refinePoint(
       roughPoint,
       _phase == Phase.femoralLeft
-          ? 'Left femoral head center'
-          : 'Right femoral head center',
+          ? _l10n.pointLeftFemoralCenter
+          : _l10n.pointRightFemoralCenter,
     );
     final finalPoint = refined ?? roughPoint;
     if (!mounted) return;
@@ -454,7 +494,7 @@ class _SpinopelvicHomePageState
       if (_phase == Phase.femoralLeft) {
         _leftFemoralCenter = finalPoint;
         _phase = Phase.femoralRight;
-        _statusText = 'Click the right femoral head center.';
+        _statusText = _l10n.statusClickRightFemoral;
       } else if (_phase == Phase.femoralRight) {
         _rightFemoralCenter = finalPoint;
         if (_leftFemoralCenter != null) {
@@ -463,8 +503,7 @@ class _SpinopelvicHomePageState
           _commonFemoralRadius = estimatedRadius.clamp(20.0, 120.0);
         }
         _phase = Phase.femoralRadius;
-        _statusText =
-            'Adjust the femoral head circle radius, then proceed to "Select Vertebral Endplates".';
+        _statusText = _l10n.statusAdjustRadiusThenEndplates;
       }
     });
   }
@@ -477,19 +516,18 @@ class _SpinopelvicHomePageState
     setState(() {
       if (_s1Anterior == null) {
         _s1Anterior = finalPoint;
-        _statusText = 'Click S1 posterior.';
+        _statusText = _l10n.statusClickS1Posterior;
       } else if (_s1Posterior == null) {
         _s1Posterior = finalPoint;
-        _statusText = 'Click L1 anterior.';
+        _statusText = _l10n.statusClickL1Anterior;
       } else if (_l1Anterior == null) {
         _l1Anterior = finalPoint;
-        _statusText = 'Click L1 posterior.';
+        _statusText = _l10n.statusClickL1Posterior;
       } else if (_l1Posterior == null) {
         _l1Posterior = finalPoint;
         _measurement = _computeMeasurements();
         _phase = Phase.done;
-        _statusText =
-            'Measurement completed. To measure SVA, click the "Input C7" button.';
+        _statusText = _l10n.statusMeasurementCompletedC7Hint;
       }
     });
   }
@@ -502,14 +540,14 @@ class _SpinopelvicHomePageState
     setState(() {
       if (_c7Anterior == null) {
         _c7Anterior = finalPoint;
-        _statusText = 'Click C7 posterior.';
+        _statusText = _l10n.statusClickC7Posterior;
       } else if (_c7Posterior == null) {
         _c7Posterior = finalPoint;
         _measurement = _computeMeasurements();
         _phase = Phase.done;
         _statusText = _scalePxPerMm != null
-            ? 'Measurement completed (SVA converted to mm).'
-            : 'Measurement completed (set the scale to convert SVA to mm).';
+            ? _l10n.statusMeasurementCompletedSvaMm
+            : _l10n.statusMeasurementCompletedSvaPx;
       }
     });
   }
@@ -521,16 +559,16 @@ class _SpinopelvicHomePageState
     _DragMode targetMode = _DragMode.none;
 
     final candidates = <(Pt?, String, _DragMode)>[
-      (_leftFemoralCenter,  'Left femoral center',  _DragMode.leftCenter),
-      (_rightFemoralCenter, 'Right femoral center', _DragMode.rightCenter),
-      (_s1Anterior,  'S1 anterior',   _DragMode.s1Anterior),
-      (_s1Posterior, 'S1 posterior',  _DragMode.s1Posterior),
-      (_l1Anterior,  'L1 anterior',   _DragMode.l1Anterior),
-      (_l1Posterior, 'L1 posterior',  _DragMode.l1Posterior),
-      (_c7Anterior,  'C7 anterior',   _DragMode.c7Anterior),
-      (_c7Posterior, 'C7 posterior',  _DragMode.c7Posterior),
-      (_scalePoint1, 'Scale point 1', _DragMode.scalePoint1),
-      (_scalePoint2, 'Scale point 2', _DragMode.scalePoint2),
+      (_leftFemoralCenter,  _l10n.pointLeftFemoralCenter,  _DragMode.leftCenter),
+      (_rightFemoralCenter, _l10n.pointRightFemoralCenter, _DragMode.rightCenter),
+      (_s1Anterior,  _l10n.pointS1Anterior,  _DragMode.s1Anterior),
+      (_s1Posterior, _l10n.pointS1Posterior, _DragMode.s1Posterior),
+      (_l1Anterior,  _l10n.pointL1Anterior,  _DragMode.l1Anterior),
+      (_l1Posterior, _l10n.pointL1Posterior, _DragMode.l1Posterior),
+      (_c7Anterior,  _l10n.pointC7Anterior,  _DragMode.c7Anterior),
+      (_c7Posterior, _l10n.pointC7Posterior, _DragMode.c7Posterior),
+      (_scalePoint1, _l10n.pointScalePoint1, _DragMode.scalePoint1),
+      (_scalePoint2, _l10n.pointScalePoint2, _DragMode.scalePoint2),
     ];
 
     double minDist = threshold;
@@ -583,10 +621,10 @@ class _SpinopelvicHomePageState
       if (_phase == Phase.c7Points) {
         if (_c7Posterior != null) {
           _c7Posterior = null;
-          _statusText = 'Click C7 posterior.';
+          _statusText = _l10n.statusClickC7Posterior;
         } else if (_c7Anterior != null) {
           _c7Anterior = null;
-          _statusText = 'Click C7 anterior.';
+          _statusText = _l10n.statusClickC7Anterior;
         }
         return;
       }
@@ -595,7 +633,7 @@ class _SpinopelvicHomePageState
           _c7Posterior = null;
           _c7Anterior = null;
           _measurement = _computeMeasurements();
-          _statusText = 'C7 points were removed.';
+          _statusText = _l10n.statusC7PointsRemoved;
           return;
         }
         if (_l1Posterior != null) {
@@ -610,8 +648,8 @@ class _SpinopelvicHomePageState
         _measurement = null;
         _phase = Phase.spinePoints;
         _statusText = _selectedSpinePointCount == 0
-            ? 'Click S1 anterior.'
-            : 'Click $_nextSpinePointLabel.';
+            ? _l10n.statusClickS1Anterior
+            : _l10n.statusClickNext(_nextSpinePointLabel);
         return;
       }
       if (_phase == Phase.spinePoints) {
@@ -626,26 +664,26 @@ class _SpinopelvicHomePageState
         }
         _measurement = null;
         _statusText = _selectedSpinePointCount == 0
-            ? 'Click S1 anterior.'
-            : 'Click $_nextSpinePointLabel.';
+            ? _l10n.statusClickS1Anterior
+            : _l10n.statusClickNext(_nextSpinePointLabel);
         return;
       }
       if (_phase == Phase.femoralRadius) {
         _rightFemoralCenter = null;
         _phase = Phase.femoralRight;
-        _statusText = 'Click the right femoral head center.';
+        _statusText = _l10n.statusClickRightFemoral;
         return;
       }
       if (_phase == Phase.femoralRight) {
         _leftFemoralCenter = null;
         _phase = Phase.femoralLeft;
-        _statusText = 'Click the left femoral head center.';
+        _statusText = _l10n.statusClickLeftFemoral;
         return;
       }
       if (_phase == Phase.femoralLeft) {
         _leftFemoralCenter = null;
         _rightFemoralCenter = null;
-        _statusText = 'Click the left femoral head center.';
+        _statusText = _l10n.statusClickLeftFemoral;
       }
     });
   }
@@ -696,7 +734,7 @@ class _SpinopelvicHomePageState
         .writeAsBytes(byteData.buffer.asUint8List());
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Saved: ${savePath.path}')),
+      SnackBar(content: Text(_l10n.snackSaved(savePath.path))),
     );
   }
 
@@ -788,7 +826,7 @@ class _SpinopelvicHomePageState
     await File(savePath.path).writeAsBytes(bytes);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('CSV saved: ${savePath.path}')),
+      SnackBar(content: Text(_l10n.snackCsvSaved(savePath.path))),
     );
   }
 
@@ -1088,15 +1126,15 @@ class _SpinopelvicHomePageState
   }
 
   String _phaseLabel() {
-    if (_isSettingScale) return 'Scale Calibration';
+    if (_isSettingScale) return _l10n.phaseScaleCalibration;
     switch (_phase) {
-      case Phase.rotate:        return 'Phase 1: Rotation';
-      case Phase.femoralLeft:   return 'Phase 2: Left femoral head';
-      case Phase.femoralRight:  return 'Phase 3: Right femoral head';
-      case Phase.femoralRadius: return 'Phase 4: Femoral radius';
-      case Phase.spinePoints:   return 'Phase 5: S1 / L1 points';
-      case Phase.c7Points:      return 'Phase 6: C7 points (SVA)';
-      case Phase.done:          return 'Phase 7: Results';
+      case Phase.rotate:        return _l10n.phase1Rotation;
+      case Phase.femoralLeft:   return _l10n.phase2LeftFemoral;
+      case Phase.femoralRight:  return _l10n.phase3RightFemoral;
+      case Phase.femoralRadius: return _l10n.phase4FemoralRadius;
+      case Phase.spinePoints:   return _l10n.phase5Endplates;
+      case Phase.c7Points:      return _l10n.phase6C7;
+      case Phase.done:          return _l10n.phase7Results;
     }
   }
 
@@ -1128,13 +1166,42 @@ class _SpinopelvicHomePageState
     );
   }
 
+  Widget _buildLanguageMenu(AppLocalizations l10n) {
+    final current = widget.locale?.languageCode;
+    return PopupMenuButton<String>(
+      icon: const Icon(Icons.language),
+      tooltip: l10n.languageTooltip,
+      onSelected: (value) {
+        widget.onLocaleChanged(
+          value == 'system' ? null : Locale(value),
+        );
+      },
+      itemBuilder: (context) => [
+        CheckedPopupMenuItem(
+          value: 'en',
+          checked: current == 'en',
+          child: Text(l10n.langEnglish),
+        ),
+        CheckedPopupMenuItem(
+          value: 'ja',
+          checked: current == 'ja',
+          child: Text(l10n.langJapanese),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final image = _uiImage;
     final hasScale = _scalePxPerMm != null;
+    final l10n = _l10n;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Spinopelvic Analyzer')),
+      appBar: AppBar(
+        title: Text(l10n.appTitle),
+        actions: [_buildLanguageMenu(l10n)],
+      ),
       body: Column(
         children: [
           Padding(
@@ -1145,38 +1212,38 @@ class _SpinopelvicHomePageState
               children: [
                 ElevatedButton(
                   onPressed: _busy ? null : _pickImage,
-                  child: const Text('Select Image'),
+                  child: Text(l10n.btnSelectImage),
                 ),
                 ElevatedButton(
                   onPressed: image == null || _busy
                       ? null : () => _rotateImage(3),
-                  child: const Text('Rotate 90° Left'),
+                  child: Text(l10n.btnRotateLeft),
                 ),
                 ElevatedButton(
                   onPressed: image == null || _busy
                       ? null : () => _rotateImage(1),
-                  child: const Text('Rotate 90° Right'),
+                  child: Text(l10n.btnRotateRight),
                 ),
                 ElevatedButton(
                   onPressed: image == null || _busy
                       ? null : () => _rotateImage(2),
-                  child: const Text('Rotate 180°'),
+                  child: Text(l10n.btnRotate180),
                 ),
                 ElevatedButton(
                   onPressed: image == null || _busy
                       ? null : _flipImageHorizontal,
-                  child: const Text('Flip Horizontal'),
+                  child: Text(l10n.btnFlipHorizontal),
                 ),
                 ElevatedButton(
                   onPressed: image == null || _busy
                       ? null : _startFemoralCenterSelection,
-                  child: const Text('Select Femoral Head Centers'),
+                  child: Text(l10n.btnSelectFemoralCenters),
                 ),
                 ElevatedButton(
                   onPressed:
                       (_phase == Phase.femoralRadius && !_busy)
                           ? _startSpinePointInput : null,
-                  child: const Text('Select Vertebral Endplates'),
+                  child: Text(l10n.btnSelectEndplates),
                 ),
                 ElevatedButton(
                   onPressed: (((_phase == Phase.femoralLeft) ||
@@ -1195,7 +1262,7 @@ class _SpinopelvicHomePageState
                               _c7Posterior != null) &&
                           !_busy)
                       ? _undoLastPoint : null,
-                  child: const Text('Undo'),
+                  child: Text(l10n.btnUndo),
                 ),
                 ElevatedButton(
                   onPressed: (_phase == Phase.done &&
@@ -1205,7 +1272,7 @@ class _SpinopelvicHomePageState
                     backgroundColor: Colors.teal,
                     foregroundColor: Colors.white,
                   ),
-                  child: const Text('Input C7 (SVA)'),
+                  child: Text(l10n.btnInputC7),
                 ),
                 if (!_isSettingScale)
                   ElevatedButton(
@@ -1216,7 +1283,9 @@ class _SpinopelvicHomePageState
                           : Colors.orange.shade300,
                       foregroundColor: Colors.white,
                     ),
-                    child: Text(hasScale ? 'Recalibrate Scale' : 'Scale Calibration'),
+                    child: Text(hasScale
+                        ? l10n.btnRecalibrateScale
+                        : l10n.btnScaleCalibration),
                   )
                 else
                   ElevatedButton(
@@ -1225,7 +1294,7 @@ class _SpinopelvicHomePageState
                       backgroundColor: Colors.red,
                       foregroundColor: Colors.white,
                     ),
-                    child: const Text('Cancel Calibration'),
+                    child: Text(l10n.btnCancelCalibration),
                   ),
                 if (hasScale)
                   ElevatedButton(
@@ -1234,17 +1303,17 @@ class _SpinopelvicHomePageState
                       backgroundColor: Colors.grey,
                       foregroundColor: Colors.white,
                     ),
-                    child: const Text('Reset Scale'),
+                    child: Text(l10n.btnResetScale),
                   ),
                 ElevatedButton(
                   onPressed: (_measurement != null && !_busy)
                       ? _saveResultImage : null,
-                  child: const Text('Save Result Image'),
+                  child: Text(l10n.btnSaveResultImage),
                 ),
                 ElevatedButton(
                   onPressed: (_measurement != null && !_busy)
                       ? _saveCsvResult : null,
-                  child: const Text('Save CSV'),
+                  child: Text(l10n.btnSaveCsv),
                 ),
               ],
             ),
@@ -1256,7 +1325,7 @@ class _SpinopelvicHomePageState
               children: [
                 Expanded(
                   child: Text(
-                    '${_phaseLabel()}  |  $_statusText',
+                    '${_phaseLabel()}  |  ${_statusText ?? l10n.statusSelectImage}',
                     style: const TextStyle(
                         fontWeight: FontWeight.w600),
                   ),
@@ -1272,8 +1341,8 @@ class _SpinopelvicHomePageState
                   horizontal: 12, vertical: 6),
               child: Text(
                 _scaleStep == 1
-                    ? '📏 Click the start point of the reference line.'
-                    : '📏 Click the end point of the reference line.',
+                    ? l10n.bannerScaleClickStart
+                    : l10n.bannerScaleClickEnd,
                 style: const TextStyle(
                     fontSize: 13,
                     color: Colors.orange,
@@ -1287,9 +1356,11 @@ class _SpinopelvicHomePageState
               padding: const EdgeInsets.symmetric(
                   horizontal: 12, vertical: 4),
               child: Text(
-                '📏 Scale: ${_scaleRealMm!.toStringAsFixed(1)}mm = '
-                '${_distance(_scalePoint1!, _scalePoint2!).toStringAsFixed(1)}px '
-                '（1mm = ${_scalePxPerMm!.toStringAsFixed(2)}px）',
+                l10n.bannerScaleInfo(
+                  _scaleRealMm!.toStringAsFixed(1),
+                  _distance(_scalePoint1!, _scalePoint2!).toStringAsFixed(1),
+                  _scalePxPerMm!.toStringAsFixed(2),
+                ),
                 style: const TextStyle(
                     fontSize: 12, color: Colors.orange),
               ),
@@ -1302,17 +1373,17 @@ class _SpinopelvicHomePageState
                   horizontal: 12, vertical: 4),
               child: Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      '💡 Click the anterior and posterior edges of C7 in order. SVA = horizontal distance between the C7 midpoint and the posterior edge of S1.',
-                      style: TextStyle(
+                      l10n.bannerC7Hint,
+                      style: const TextStyle(
                           fontSize: 12, color: Colors.teal),
                     ),
                   ),
                   TextButton(
                     onPressed: _skipC7,
-                    child: const Text('Skip',
-                        style: TextStyle(color: Colors.teal)),
+                    child: Text(l10n.btnSkip,
+                        style: const TextStyle(color: Colors.teal)),
                   ),
                 ],
               ),
@@ -1323,15 +1394,15 @@ class _SpinopelvicHomePageState
               color: Colors.deepPurple.shade50,
               padding: const EdgeInsets.symmetric(
                   horizontal: 12, vertical: 4),
-              child: const Text(
-                '💡 Click a point to refine it in zoom view. Drag to move. White handle adjusts femoral head size. Scale points can also be dragged.',
-                style: TextStyle(
+              child: Text(
+                l10n.bannerDoneHint,
+                style: const TextStyle(
                     fontSize: 12, color: Colors.deepPurple),
               ),
             ),
           Expanded(
             child: image == null
-                ? const Center(child: Text('Please select an image'))
+                ? Center(child: Text(l10n.statusSelectImage))
                 : Row(
                     children: [
                       Expanded(
@@ -1391,16 +1462,16 @@ class _SpinopelvicHomePageState
                             crossAxisAlignment:
                                 CrossAxisAlignment.start,
                             children: [
-                              const Text('Patient ID',
-                                  style: TextStyle(
+                              Text(l10n.lblPatientId,
+                                  style: const TextStyle(
                                       fontWeight: FontWeight.bold)),
                               const SizedBox(height: 6),
                               TextField(
                                 controller: _patientIdController,
-                                decoration: const InputDecoration(
-                                  border: OutlineInputBorder(),
+                                decoration: InputDecoration(
+                                  border: const OutlineInputBorder(),
                                   isDense: true,
-                                  hintText: 'e.g., case001',
+                                  hintText: l10n.hintPatientId,
                                 ),
                               ),
                               const SizedBox(height: 12),
@@ -1423,7 +1494,7 @@ class _SpinopelvicHomePageState
                                       CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      '📏 Scale Calibration',
+                                      l10n.lblScaleCalibration,
                                       style: TextStyle(
                                           fontWeight: FontWeight.bold,
                                           color: hasScale
@@ -1433,19 +1504,21 @@ class _SpinopelvicHomePageState
                                     const SizedBox(height: 4),
                                     if (hasScale) ...[
                                       Text(
-                                        'Reference length: ${_scaleRealMm!.toStringAsFixed(1)} mm',
+                                        l10n.lblReferenceLength(
+                                            _scaleRealMm!.toStringAsFixed(1)),
                                         style: const TextStyle(
                                             fontSize: 12),
                                       ),
                                       Text(
-                                        'Ratio: ${_scalePxPerMm!.toStringAsFixed(2)} px/mm',
+                                        l10n.lblRatio(
+                                            _scalePxPerMm!.toStringAsFixed(2)),
                                         style: const TextStyle(
                                             fontSize: 12),
                                       ),
                                     ] else
-                                      const Text(
-                                        'Not calibrated (SVA is shown in pixels)\nUse the \"Scale Calibration\" button to set it.',
-                                        style: TextStyle(
+                                      Text(
+                                        l10n.lblNotCalibrated,
+                                        style: const TextStyle(
                                             fontSize: 11,
                                             color: Colors.grey),
                                       ),
@@ -1458,39 +1531,38 @@ class _SpinopelvicHomePageState
                                       fontWeight: FontWeight.bold)),
                               const SizedBox(height: 8),
                               if (_phase == Phase.femoralLeft)
-                                const Text('Next: left femoral head center'),
+                                Text(l10n.lblNextLeftFemoral),
                               if (_phase == Phase.femoralRight)
-                                const Text('Next: right femoral head center'),
+                                Text(l10n.lblNextRightFemoral),
                               if (_phase == Phase.femoralRadius) ...[
-                                Text(
-                                    'Radius: ${_commonFemoralRadius.toStringAsFixed(1)}'),
+                                Text(l10n.lblRadius(
+                                    _commonFemoralRadius.toStringAsFixed(1))),
                                 const SizedBox(height: 4),
-                                const Text('Drag red cross: move center'),
-                                const Text('Drag white handle: adjust radius'),
+                                Text(l10n.lblDragRedCross),
+                                Text(l10n.lblDragWhiteHandle),
                               ],
                               if (_phase == Phase.spinePoints)
-                                Text('Next: $_nextSpinePointLabel'),
+                                Text(l10n.lblNext(_nextSpinePointLabel)),
                               if (_phase == Phase.c7Points) ...[
-                                Text('Next: $_nextC7PointLabel'),
+                                Text(l10n.lblNext(_nextC7PointLabel)),
                                 const SizedBox(height: 4),
-                                const Text(
-                                  'Click C7 anterior, then C7 posterior.',
-                                  style: TextStyle(
+                                Text(
+                                  l10n.lblClickC7Order,
+                                  style: const TextStyle(
                                       color: Colors.teal,
                                       fontSize: 12),
                                 ),
                               ],
                               if (_phase == Phase.done) ...[
-                                const Text(
-                                  'Click: refine in zoom view\n'
-                                  'Drag: move point\n'
-                                  'White handle: femoral head size',
-                                  style: TextStyle(
+                                Text(
+                                  l10n.lblDoneHelp,
+                                  style: const TextStyle(
                                       color: Colors.deepPurple,
                                       fontSize: 12),
                                 ),
                                 Text(
-                                  'Femoral head radius: ${_commonFemoralRadius.toStringAsFixed(1)}',
+                                  l10n.lblFemoralRadius(
+                                      _commonFemoralRadius.toStringAsFixed(1)),
                                   style: const TextStyle(
                                       fontSize: 12),
                                 ),
@@ -1539,10 +1611,10 @@ class _SpinopelvicHomePageState
                                     const SizedBox(height: 4),
                                     Text(
                                       _measurement!.svaMm! > 50
-                                          ? '⚠ Positive sagittal imbalance'
+                                          ? l10n.svaPositiveImbalance
                                           : _measurement!.svaMm! < 0
-                                              ? '← Posterior displacement'
-                                              : '✓ Within normal range',
+                                              ? l10n.svaPosteriorDisplacement
+                                              : l10n.svaWithinNormal,
                                       style: TextStyle(
                                         fontSize: 12,
                                         color: _measurement!.svaMm! > 50
@@ -1558,22 +1630,18 @@ class _SpinopelvicHomePageState
                                       '${_measurement!.svaPx!.toStringAsFixed(1)}px',
                                       color: Colors.grey,
                                     ),
-                                    const Text(
-                                      'Scale calibration is required for mm conversion.',
-                                      style: TextStyle(
+                                    Text(
+                                      l10n.lblScaleRequiredForMm,
+                                      style: const TextStyle(
                                           fontSize: 10,
                                           color: Colors.grey),
                                     ),
                                   ],
                                 ],
                                 const SizedBox(height: 12),
-                                const Text(
-                                  'PI: Angle between the S1 perpendicular and the hip axis line\n'
-                                  'PT: Angle between the hip axis line and the vertical line\n'
-                                  'SS: Angle between the S1 endplate and the horizontal line\n'
-                                  'LL: Cobb angle between the L1 and S1 endplates\n'
-                                  'SVA: Horizontal distance between the C7 midpoint and the posterior edge of S1',
-                                  style: TextStyle(fontSize: 11),
+                                Text(
+                                  l10n.legendText,
+                                  style: const TextStyle(fontSize: 11),
                                 ),
                               ],
                             ],
@@ -1993,8 +2061,9 @@ class _ZoomRefineDialogState extends State<ZoomRefineDialog> {
   Widget build(BuildContext context) {
     final dstW = _srcRect.width * zoomScale;
     final dstH = _srcRect.height * zoomScale;
+    final l10n = AppLocalizations.of(context);
     return AlertDialog(
-      title: Text('Refine: ${widget.title}'),
+      title: Text(l10n.refineTitle(widget.title)),
       content: SizedBox(
         width: dstW,
         height: dstH,
@@ -2020,11 +2089,11 @@ class _ZoomRefineDialogState extends State<ZoomRefineDialog> {
         TextButton(
           onPressed: () =>
               Navigator.pop(context, widget.initialPoint),
-          child: const Text('Cancel'),
+          child: Text(l10n.btnCancel),
         ),
         ElevatedButton(
           onPressed: () => Navigator.pop(context, selectedPoint),
-          child: const Text('OK'),
+          child: Text(l10n.btnOk),
         ),
       ],
     );
